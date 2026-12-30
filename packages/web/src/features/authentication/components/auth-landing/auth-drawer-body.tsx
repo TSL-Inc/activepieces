@@ -53,6 +53,7 @@ import { cn } from '@/lib/utils';
 
 import { useStartSamlLogin } from '../../hooks/use-start-saml-login';
 import { CheckEmailNote } from '../check-email-note';
+import { EntraSsoButton } from '../entra-sso-button';
 import { SamlLoginForm } from '../saml-login-form';
 import { SignInForm } from '../sign-in-form';
 import { SignUpForm } from '../sign-up-form';
@@ -82,6 +83,48 @@ const RESEND_COOLDOWN_SECONDS = 60;
 export function AuthDrawerBody({ initialMode }: AuthDrawerBodyProps) {
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirectAfterLogin = useRedirectAfterLogin();
+  const redirectAfterLoginRef = useRef(redirectAfterLogin);
+  redirectAfterLoginRef.current = redirectAfterLogin;
+  const entraExchangeAttemptedRef = useRef(false);
+
+  useEffect(() => {
+    const code = searchParams.get('entraExchange');
+    if (isNil(code) || code.length === 0 || entraExchangeAttemptedRef.current) {
+      return;
+    }
+    entraExchangeAttemptedRef.current = true;
+
+    const stripExchangeParam = () => {
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.delete('entraExchange');
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`,
+      );
+    };
+
+    void authenticationApi
+      .exchangeEntraCode(code)
+      .then((data) => {
+        stripExchangeParam();
+        authenticationSession.saveResponse(data, false);
+        redirectAfterLoginRef.current();
+      })
+      .catch((error: unknown) => {
+        stripExchangeParam();
+        internalErrorToast({
+          error,
+          title: t('Sign-in failed'),
+          fallback: t(
+            'Could not complete Microsoft sign-in. Please try again.',
+          ),
+        });
+      });
+  }, [searchParams]);
+
   const [refusal, setRefusal] = useState(() =>
     signInRefusal.fromLocationState(location.state),
   );
@@ -118,7 +161,7 @@ export function AuthDrawerBody({ initialMode }: AuthDrawerBodyProps) {
   // An invitation arrives as /sign-up?email=…, which that route forwards here
   // with the search intact. The address is the invitee's, and they have no
   // account yet, so the card opens on sign-up with the field already filled.
-  const invitedEmail = useSearchParams()[0].get('email') ?? '';
+  const invitedEmail = searchParams.get('email') ?? '';
   const [mode, setMode] = useState<AuthMode>(
     invitedEmail.length > 0 ? 'signup' : initialMode,
   );
@@ -245,6 +288,12 @@ function AuthStep({
   const { data: emailAuthEnabledFlag } = flagsHooks.useFlag<boolean>(
     ApFlagId.EMAIL_AUTH_ENABLED,
   );
+  const { data: entraSsoEnabledFlag } = flagsHooks.useFlag<boolean>(
+    ApFlagId.ENTRA_SSO_ENABLED,
+  );
+  const { data: passwordAuthDisabledFlag } = flagsHooks.useFlag<boolean>(
+    ApFlagId.PASSWORD_AUTH_DISABLED,
+  );
   const { data: userCreated } = flagsHooks.useFlag<boolean>(
     ApFlagId.USER_CREATED,
   );
@@ -252,8 +301,10 @@ function AuthStep({
   // fresh install omits it from /v1/flags entirely. Flags are loaded through a
   // suspense query, so undefined here means missing rather than still loading.
   const firstUser = userCreated !== true;
-  const effectiveMode: AuthMode = firstUser ? 'signup' : mode;
   const emailAuthEnabled = emailAuthEnabledFlag ?? true;
+  const entraSsoEnabled = entraSsoEnabledFlag === true;
+  const passwordAuthDisabled = passwordAuthDisabledFlag === true;
+  const effectiveMode: AuthMode = firstUser ? 'signup' : mode;
   const passwordlessAvailable = usePasswordlessAvailable();
   const showThirdParty = useShowThirdPartyProviders();
   const thirdParty = useThirdPartyAvailability();
@@ -327,11 +378,16 @@ function AuthStep({
     );
   }
 
-  // No email/password auth at all — third-party only.
-  if (!emailAuthEnabled) {
+  // No email/password auth at all — third-party / Entra only.
+  if (passwordAuthDisabled || !emailAuthEnabled) {
     return (
       <DrawerShell>
         <Heading title={t('Welcome')} />
+        {entraSsoEnabled && (
+          <div className={showThirdParty ? 'mb-4' : undefined}>
+            <EntraSsoButton />
+          </div>
+        )}
         <ThirdPartyLogin
           isSignUp={mode === 'signup'}
           onSamlClick={() => setSamlOpen(true)}
@@ -444,13 +500,18 @@ function AuthStep({
       {/* Google leads: it is one tap against typing an address and waiting for
           a code. SAML is enterprise plumbing — it lives with the quiet links
           below so it never competes with the primary path. */}
-      {thirdParty.google && (
+      {(entraSsoEnabled || thirdParty.google) && (
         <>
-          <ThirdPartyLogin
-            isSignUp={mode === 'signup'}
-            onSamlClick={() => setSamlOpen(true)}
-            hideSaml
-          />
+          <div className="flex flex-col gap-4">
+            {entraSsoEnabled && <EntraSsoButton />}
+            {thirdParty.google && (
+              <ThirdPartyLogin
+                isSignUp={mode === 'signup'}
+                onSamlClick={() => setSamlOpen(true)}
+                hideSaml
+              />
+            )}
+          </div>
           <HorizontalSeparatorWithText className="my-4 text-gray-11">
             {t('or')}
           </HorizontalSeparatorWithText>

@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Form, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { HorizontalSeparatorWithText } from '@/components/ui/separator';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { acquisitionUtils } from '@/lib/acquisition-utils';
 import { HttpError, api } from '@/lib/api';
@@ -39,6 +40,7 @@ import { SignInRefusal, signInRefusal } from '../utils/sign-in-refusal';
 import { TurnstileWidget } from './auth-landing/turnstile-widget';
 import { useCaptcha } from './auth-landing/use-captcha';
 import { CheckEmailNote } from './check-email-note';
+import { EntraSsoButton } from './entra-sso-button';
 
 const SignInSchema = z.object({
   email: z.string().regex(formatUtils.emailRegex, t('Email is invalid')),
@@ -64,6 +66,14 @@ const SignInForm = ({
   });
 
   const { data: edition } = flagsHooks.useFlag(ApFlagId.EDITION);
+  const { data: entraSsoEnabledFlag } = flagsHooks.useFlag<boolean>(
+    ApFlagId.ENTRA_SSO_ENABLED,
+  );
+  const { data: passwordAuthDisabledFlag } = flagsHooks.useFlag<boolean>(
+    ApFlagId.PASSWORD_AUTH_DISABLED,
+  );
+  const entraSsoEnabled = entraSsoEnabledFlag === true;
+  const passwordAuthDisabled = passwordAuthDisabledFlag === true;
 
   const redirectAfterLogin = useRedirectAfterLogin();
   const [searchParams] = useSearchParams();
@@ -184,114 +194,128 @@ const SignInForm = ({
 
   return (
     <>
-      <Form {...form}>
-        <form className="grid space-y-4">
-          <FormField
-            control={form.control}
-            name="email"
-            render={({ field }) => (
-              <FormItem className="grid space-y-2">
-                <Label htmlFor="email">{t('Email')}</Label>
-                <Input
-                  {...field}
-                  required
-                  id="email"
-                  type="text"
-                  placeholder={'email@example.com'}
-                  tabIndex={1}
-                  data-testid="sign-in-email"
-                  onChange={(e) => {
-                    field.onChange(e);
-                    setShowCheckYourEmailNote(false);
-                  }}
-                />
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="password"
-            render={({ field }) => (
-              <FormItem className="grid space-y-2">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="password">{t('Password')}</Label>
-                  {edition !== ApEdition.COMMUNITY &&
-                    // Inside the auth card the reset flow is another step, not
-                    // another page — the caller hands us a handler for it.
-                    (onForgotPassword ? (
-                      <button
-                        type="button"
-                        onClick={onForgotPassword}
-                        className="text-gray-11 text-xs hover:text-accent-11 transition-all duration-200"
-                      >
-                        {t('Forgot your password?')}
-                      </button>
-                    ) : (
-                      <Link
-                        to="/forget-password"
-                        className="text-gray-11 text-xs hover:text-accent-11 transition-all duration-200"
-                      >
-                        {t('Forgot your password?')}
-                      </Link>
-                    ))}
-                </div>
-                <div className="relative">
-                  <Input
-                    {...field}
-                    required
-                    id="password"
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder={'********'}
-                    className="pr-10"
-                    tabIndex={2}
-                    data-testid="sign-in-password"
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    tabIndex={-1}
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-1 top-1/2 -translate-y-1/2 text-gray-11 hover:text-gray-12"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="w-4 h-4" />
-                    ) : (
-                      <Eye className="w-4 h-4" />
-                    )}
-                  </Button>
-                </div>
-
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          {form?.formState?.errors?.root?.serverError && (
-            <FormMessage data-testid="sign-in-error">
-              {form.formState.errors.root.serverError.message}
-            </FormMessage>
+      {entraSsoEnabled && (
+        <>
+          <EntraSsoButton />
+          {!passwordAuthDisabled && (
+            <HorizontalSeparatorWithText className="my-5 text-gray-11">
+              {t('or')}
+            </HorizontalSeparatorWithText>
           )}
-          <TurnstileWidget {...captcha.widgetProps} />
-          <Button
-            loading={isPending}
-            disabled={captcha.blocked}
-            onClick={(e) => form.handleSubmit(onSubmit)(e)}
-            tabIndex={3}
-            data-testid="sign-in-button"
-          >
-            {t('Sign in')}
-          </Button>
-        </form>
-      </Form>
+        </>
+      )}
+      {!passwordAuthDisabled && (
+        <>
+          <Form {...form}>
+            <form className="grid space-y-4">
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem className="grid space-y-2">
+                    <Label htmlFor="email">{t('Email')}</Label>
+                    <Input
+                      {...field}
+                      required
+                      id="email"
+                      type="text"
+                      placeholder={'email@example.com'}
+                      tabIndex={1}
+                      data-testid="sign-in-email"
+                      onChange={(e) => {
+                        field.onChange(e);
+                        setShowCheckYourEmailNote(false);
+                      }}
+                    />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem className="grid space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="password">{t('Password')}</Label>
+                      {edition !== ApEdition.COMMUNITY &&
+                        // Inside the auth card the reset flow is another step, not
+                        // another page — the caller hands us a handler for it.
+                        (onForgotPassword ? (
+                          <button
+                            type="button"
+                            onClick={onForgotPassword}
+                            className="text-gray-11 text-xs hover:text-accent-11 transition-all duration-200"
+                          >
+                            {t('Forgot your password?')}
+                          </button>
+                        ) : (
+                          <Link
+                            to="/forget-password"
+                            className="text-gray-11 text-xs hover:text-accent-11 transition-all duration-200"
+                          >
+                            {t('Forgot your password?')}
+                          </Link>
+                        ))}
+                    </div>
+                    <div className="relative">
+                      <Input
+                        {...field}
+                        required
+                        id="password"
+                        type={showPassword ? 'text' : 'password'}
+                        placeholder={'********'}
+                        className="pr-10"
+                        tabIndex={2}
+                        data-testid="sign-in-password"
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        tabIndex={-1}
+                        onClick={() => setShowPassword((v) => !v)}
+                        className="absolute right-1 top-1/2 -translate-y-1/2 text-gray-11 hover:text-gray-12"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </Button>
+                    </div>
 
-      {showCheckYourEmailNote && (
-        <div className="mt-4">
-          <CheckEmailNote
-            email={form.getValues().email}
-            type={OtpType.EMAIL_VERIFICATION}
-          />
-        </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              {form?.formState?.errors?.root?.serverError && (
+                <FormMessage data-testid="sign-in-error">
+                  {form.formState.errors.root.serverError.message}
+                </FormMessage>
+              )}
+              <TurnstileWidget {...captcha.widgetProps} />
+              <Button
+                loading={isPending}
+                disabled={captcha.blocked}
+                onClick={(e) => form.handleSubmit(onSubmit)(e)}
+                tabIndex={3}
+                data-testid="sign-in-button"
+              >
+                {t('Sign in')}
+              </Button>
+            </form>
+          </Form>
+
+          {showCheckYourEmailNote && (
+            <div className="mt-4">
+              <CheckEmailNote
+                email={form.getValues().email}
+                type={OtpType.EMAIL_VERIFICATION}
+              />
+            </div>
+          )}
+        </>
       )}
     </>
   );

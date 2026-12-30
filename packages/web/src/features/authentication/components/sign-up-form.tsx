@@ -30,6 +30,7 @@ import {
   PopoverHeader,
   PopoverTitle,
 } from '@/components/ui/popover';
+import { HorizontalSeparatorWithText } from '@/components/ui/separator';
 import { CheckEmailNote } from '@/features/authentication/components/check-email-note';
 import {
   PasswordRequirementsList,
@@ -55,6 +56,7 @@ import {
   TurnstileWidget,
   useTurnstileSiteKey,
 } from './auth-landing/turnstile-widget';
+import { EntraSsoButton } from './entra-sso-button';
 
 const SignUpForm = ({
   showCheckYourEmailNote,
@@ -80,6 +82,14 @@ const SignUpForm = ({
   });
   const websiteName = flagsHooks.useWebsiteBranding()?.websiteName;
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
+  const { data: entraSsoEnabledFlag } = flagsHooks.useFlag<boolean>(
+    ApFlagId.ENTRA_SSO_ENABLED,
+  );
+  const { data: passwordAuthDisabledFlag } = flagsHooks.useFlag<boolean>(
+    ApFlagId.PASSWORD_AUTH_DISABLED,
+  );
+  const entraSsoEnabled = entraSsoEnabledFlag === true;
+  const passwordAuthDisabled = passwordAuthDisabledFlag === true;
   const showNewsLetterCheckbox = useMemo(() => {
     if (!edition || !websiteName) {
       return false;
@@ -243,186 +253,198 @@ const SignUpForm = ({
     </div>
   ) : (
     <>
-      <Form {...form}>
-        <form className="flex flex-col space-y-4">
-          <div className={'flex flex-row gap-2'}>
-            <FormField
-              control={form.control}
-              name="firstName"
-              rules={{
-                required: t('First name is required'),
-              }}
-              render={({ field }) => (
-                <FormItem className="w-full">
-                  <Label htmlFor="firstName">{t('First Name')}</Label>
-                  <Input
-                    {...field}
-                    required
-                    id="firstName"
-                    type="text"
-                    placeholder={'John'}
-                    data-testid="sign-up-first-name"
-                  />
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="lastName"
-              rules={{
-                required: t('Last name is required'),
-              }}
-              render={({ field }) => (
-                <FormItem className="w-full">
-                  <Label htmlFor="lastName">{t('Last Name')}</Label>
-                  <Input
-                    {...field}
-                    required
-                    id="lastName"
-                    type="text"
-                    placeholder={'Doe'}
-                    data-testid="sign-up-last-name"
-                  />
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
-          <FormField
-            control={form.control}
-            name="email"
-            rules={{
-              required: t('Email is required'),
-              validate: (email: string) =>
-                formatUtils.emailRegex.test(email) || t('Email is invalid'),
-            }}
-            render={({ field }) => (
-              <FormItem className="grid space-y-1">
-                <Label htmlFor="email">{t('Email')}</Label>
-                <Input
-                  {...field}
-                  required
-                  id="email"
-                  type="email"
-                  placeholder={'email@example.com'}
-                  data-testid="sign-up-email"
-                />
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="password"
-            rules={{
-              required: t('Password is required'),
-              validate: passwordValidation,
-            }}
-            render={({ field }) => (
-              <FormItem className="grid space-y-1">
-                <Label htmlFor="password">{t('Password')}</Label>
-                <Popover open={isPasswordFocused}>
-                  <PopoverAnchor asChild>
-                    <div className="relative flex items-center">
-                      <Input
-                        {...field}
-                        required
-                        id="password"
-                        type={showPassword ? 'text' : 'password'}
-                        placeholder={'********'}
-                        className="pr-16"
-                        data-testid="sign-up-password"
-                        onFocus={() => setIsPasswordFocused(true)}
-                        onBlur={() => setIsPasswordFocused(false)}
-                      />
-                      <div className="absolute right-1 flex items-center gap-0.5">
-                        <PasswordStrengthBolt password={field.value ?? ''} />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          tabIndex={-1}
-                          onClick={() => setShowPassword((v) => !v)}
-                          className="text-gray-11 hover:text-gray-12"
-                        >
-                          {showPassword ? (
-                            <EyeOff className="w-4 h-4" />
-                          ) : (
-                            <Eye className="w-4 h-4" />
-                          )}
-                        </Button>
-                      </div>
-                    </div>
-                  </PopoverAnchor>
-                  <PopoverContent
-                    side="right"
-                    align="center"
-                    sideOffset={6}
-                    onOpenAutoFocus={(e) => e.preventDefault()}
-                    className="w-auto shadow-none"
-                  >
-                    <div className="absolute -left-[4.5px] top-1/2 -translate-y-1/2">
-                      <div className="w-2.5 h-2.5 rotate-45 bg-panel border-l border-b border-gray-6" />
-                    </div>
-                    <PopoverHeader className="mb-2">
-                      <PopoverTitle className="text-xs">
-                        {t('Password Requirements')}
-                      </PopoverTitle>
-                    </PopoverHeader>
-                    <PasswordRequirementsList
-                      password={field.value ?? ''}
-                      isSubmitted={form.formState.submitCount > 0}
+      {entraSsoEnabled && (
+        <>
+          <EntraSsoButton />
+          {!passwordAuthDisabled && (
+            <HorizontalSeparatorWithText className="my-5 text-gray-11">
+              {t('or')}
+            </HorizontalSeparatorWithText>
+          )}
+        </>
+      )}
+      {!passwordAuthDisabled && (
+        <Form {...form}>
+          <form className="flex flex-col space-y-4">
+            <div className={'flex flex-row gap-2'}>
+              <FormField
+                control={form.control}
+                name="firstName"
+                rules={{
+                  required: t('First name is required'),
+                }}
+                render={({ field }) => (
+                  <FormItem className="w-full">
+                    <Label htmlFor="firstName">{t('First Name')}</Label>
+                    <Input
+                      {...field}
+                      required
+                      id="firstName"
+                      type="text"
+                      placeholder={'John'}
+                      data-testid="sign-up-first-name"
                     />
-                  </PopoverContent>
-                </Popover>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          {showNewsLetterCheckbox && (
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="lastName"
+                rules={{
+                  required: t('Last name is required'),
+                }}
+                render={({ field }) => (
+                  <FormItem className="w-full">
+                    <Label htmlFor="lastName">{t('Last Name')}</Label>
+                    <Input
+                      {...field}
+                      required
+                      id="lastName"
+                      type="text"
+                      placeholder={'Doe'}
+                      data-testid="sign-up-last-name"
+                    />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
             <FormField
               control={form.control}
-              name="newsLetter"
+              name="email"
+              rules={{
+                required: t('Email is required'),
+                validate: (email: string) =>
+                  formatUtils.emailRegex.test(email) || t('Email is invalid'),
+              }}
               render={({ field }) => (
-                <FormItem className="flex items-center gap-2 ">
-                  <FormControl>
-                    <Checkbox
-                      id="newsLetter"
-                      className="m-0!"
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    ></Checkbox>
-                  </FormControl>
-                  <Label htmlFor="newsLetter" className="text-xs">
-                    {t(`Get emails about updates and newsletters`)}
-                  </Label>
+                <FormItem className="grid space-y-1">
+                  <Label htmlFor="email">{t('Email')}</Label>
+                  <Input
+                    {...field}
+                    required
+                    id="email"
+                    type="email"
+                    placeholder={'email@example.com'}
+                    data-testid="sign-up-email"
+                  />
                   <FormMessage />
                 </FormItem>
               )}
             />
-          )}
+            <FormField
+              control={form.control}
+              name="password"
+              rules={{
+                required: t('Password is required'),
+                validate: passwordValidation,
+              }}
+              render={({ field }) => (
+                <FormItem className="grid space-y-1">
+                  <Label htmlFor="password">{t('Password')}</Label>
+                  <Popover open={isPasswordFocused}>
+                    <PopoverAnchor asChild>
+                      <div className="relative flex items-center">
+                        <Input
+                          {...field}
+                          required
+                          id="password"
+                          type={showPassword ? 'text' : 'password'}
+                          placeholder={'********'}
+                          className="pr-16"
+                          data-testid="sign-up-password"
+                          onFocus={() => setIsPasswordFocused(true)}
+                          onBlur={() => setIsPasswordFocused(false)}
+                        />
+                        <div className="absolute right-1 flex items-center gap-0.5">
+                          <PasswordStrengthBolt password={field.value ?? ''} />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            tabIndex={-1}
+                            onClick={() => setShowPassword((v) => !v)}
+                            className="text-gray-11 hover:text-gray-12"
+                          >
+                            {showPassword ? (
+                              <EyeOff className="w-4 h-4" />
+                            ) : (
+                              <Eye className="w-4 h-4" />
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+                    </PopoverAnchor>
+                    <PopoverContent
+                      side="right"
+                      align="center"
+                      sideOffset={6}
+                      onOpenAutoFocus={(e) => e.preventDefault()}
+                      className="w-auto shadow-none"
+                    >
+                      <div className="absolute -left-[4.5px] top-1/2 -translate-y-1/2">
+                        <div className="w-2.5 h-2.5 rotate-45 bg-panel border-l border-b border-gray-6" />
+                      </div>
+                      <PopoverHeader className="mb-2">
+                        <PopoverTitle className="text-xs">
+                          {t('Password Requirements')}
+                        </PopoverTitle>
+                      </PopoverHeader>
+                      <PasswordRequirementsList
+                        password={field.value ?? ''}
+                        isSubmitted={form.formState.submitCount > 0}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            {showNewsLetterCheckbox && (
+              <FormField
+                control={form.control}
+                name="newsLetter"
+                render={({ field }) => (
+                  <FormItem className="flex items-center gap-2 ">
+                    <FormControl>
+                      <Checkbox
+                        id="newsLetter"
+                        className="m-0!"
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      ></Checkbox>
+                    </FormControl>
+                    <Label htmlFor="newsLetter" className="text-xs">
+                      {t(`Get emails about updates and newsletters`)}
+                    </Label>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
 
-          {form?.formState?.errors?.root?.serverError && (
-            <FormMessage role="alert" data-testid="sign-up-server-error">
-              {form.formState.errors.root.serverError.message}
-            </FormMessage>
-          )}
-          <TurnstileWidget
-            onToken={setCaptchaToken}
-            onUnavailable={handleCaptchaUnavailable}
-            resetSignal={captchaReset}
-          />
-          <Button
-            loading={isPending}
-            disabled={captchaRequired && isNil(captchaToken)}
-            onClick={(e) => form.handleSubmit(onSubmit)(e)}
-            data-testid="sign-up-button"
-          >
-            {t('Sign up')}
-          </Button>
-        </form>
-      </Form>
+            {form?.formState?.errors?.root?.serverError && (
+              <FormMessage role="alert" data-testid="sign-up-server-error">
+                {form.formState.errors.root.serverError.message}
+              </FormMessage>
+            )}
+            <TurnstileWidget
+              onToken={setCaptchaToken}
+              onUnavailable={handleCaptchaUnavailable}
+              resetSignal={captchaReset}
+            />
+            <Button
+              loading={isPending}
+              disabled={captchaRequired && isNil(captchaToken)}
+              onClick={(e) => form.handleSubmit(onSubmit)(e)}
+              data-testid="sign-up-button"
+            >
+              {t('Sign up')}
+            </Button>
+          </form>
+        </Form>
+      )}
     </>
   );
 };

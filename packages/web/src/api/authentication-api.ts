@@ -46,6 +46,11 @@ export const authenticationApi = {
       request,
     );
   },
+  exchangeEntraCode(code: string) {
+    return api.post<AuthenticationResponse>('/v1/authn/entra/exchange', {
+      code,
+    });
+  },
   requestEmailCode(request: RequestEmailCodeRequest) {
     return api.post<void>('/v1/authentication/otp/request', request);
   },

@@ -31,6 +31,7 @@ const disallowedRoutes = [
   '/v1/authentication/otp/request',
   '/v1/authentication/otp/verify',
   '/v1/authn/local/verify-email',
+  '/v1/authn/entra/exchange',
   '/v1/authn/federated/login',
   '/v1/authn/federated/claim',
   '/v1/otp',
