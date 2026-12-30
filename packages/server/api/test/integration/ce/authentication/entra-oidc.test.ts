@@ -31,7 +31,7 @@ const TEST_CLIENT_SECRET = 'test-entra-client-secret'
 
 function clearEntraEnv(): void {
     for (const key of ENTRA_ENV_KEYS) {
-        delete process.env[key]
+        Reflect.deleteProperty(process.env, key)
     }
 }
 
@@ -282,6 +282,22 @@ describe('Entra OIDC Integration & Password Auth Gate', () => {
             headers: { cookie: 'ap_entra_binding=tampered-short' },
         })
         expect(tamperedCookieRes.statusCode).toBe(StatusCodes.FORBIDDEN)
+
+        const emptyCookieAuth = await startAuthorize()
+        const emptyCookieRes = await app!.inject({
+            method: 'GET',
+            url: `/api/v1/authn/entra/callback?code=auth-code-3&state=${encodeURIComponent(emptyCookieAuth.state)}`,
+            headers: { cookie: 'ap_entra_binding=' },
+        })
+        expect(emptyCookieRes.statusCode).toBe(StatusCodes.FORBIDDEN)
+
+        const malformedCookieAuth = await startAuthorize()
+        const malformedCookieRes = await app!.inject({
+            method: 'GET',
+            url: `/api/v1/authn/entra/callback?code=auth-code-4&state=${encodeURIComponent(malformedCookieAuth.state)}`,
+            headers: { cookie: 'ap_entra_binding=%E0%A4%A' },
+        })
+        expect(malformedCookieRes.statusCode).toBe(StatusCodes.FORBIDDEN)
         expect(await databaseConnection().getRepository('user_identity').count()).toBe(0)
     })
 
@@ -315,6 +331,49 @@ describe('Entra OIDC Integration & Password Auth Gate', () => {
                     sub: 'sub-3',
                     tid: TEST_TENANT_ID,
                     nonce: { nested: true },
+                    email: 'alice@tridentspatial.com',
+                    given_name: 'Alice',
+                    family_name: 'Smith',
+                }),
+            },
+            {
+                label: 'missing nonce',
+                claims: () => ({
+                    sub: 'sub-3a',
+                    tid: TEST_TENANT_ID,
+                    email: 'alice@tridentspatial.com',
+                    given_name: 'Alice',
+                    family_name: 'Smith',
+                }),
+            },
+            {
+                label: 'empty nonce',
+                claims: () => ({
+                    sub: 'sub-3b',
+                    tid: TEST_TENANT_ID,
+                    nonce: '',
+                    email: 'alice@tridentspatial.com',
+                    given_name: 'Alice',
+                    family_name: 'Smith',
+                }),
+            },
+            {
+                label: 'short length-mismatched nonce',
+                claims: () => ({
+                    sub: 'sub-3c',
+                    tid: TEST_TENANT_ID,
+                    nonce: 'short',
+                    email: 'alice@tridentspatial.com',
+                    given_name: 'Alice',
+                    family_name: 'Smith',
+                }),
+            },
+            {
+                label: 'long length-mismatched nonce',
+                claims: () => ({
+                    sub: 'sub-3d',
+                    tid: TEST_TENANT_ID,
+                    nonce: 'x'.repeat(120),
                     email: 'alice@tridentspatial.com',
                     given_name: 'Alice',
                     family_name: 'Smith',
@@ -358,6 +417,128 @@ describe('Entra OIDC Integration & Password Auth Gate', () => {
                 },
             )
             mockEntraEndpoints({ idToken })
+
+            const res = await app!.inject({
+                method: 'GET',
+                url: `/api/v1/authn/entra/callback?code=auth-code&state=${encodeURIComponent(state)}`,
+                headers: { cookie: `ap_entra_binding=${bindingCookie}` },
+            })
+            expect(res.statusCode, testCase.label).toBe(StatusCodes.FORBIDDEN)
+        }
+
+        expect(await databaseConnection().getRepository('user_identity').count()).toBe(0)
+        expect(await databaseConnection().getRepository('user').count()).toBe(0)
+        expect(await databaseConnection().getRepository('platform').count()).toBe(0)
+    })
+
+    it('rejects /callback with 403 and zero DB rows on alg downgrade (none/HS256), unknown kid, and wrong iss/aud', async () => {
+        const buildUnsignedJwt = (payload: Record<string, unknown>, header: Record<string, unknown>): string => {
+            const h = Buffer.from(JSON.stringify(header)).toString('base64url')
+            const p = Buffer.from(JSON.stringify(payload)).toString('base64url')
+            return `${h}.${p}.`
+        }
+
+        const tokenBuilders: Array<{ label: string, makeToken: (nonce: string) => string }> = [
+            {
+                label: 'alg=none downgrade',
+                makeToken: (nonce) =>
+                    buildUnsignedJwt(
+                        {
+                            sub: 'sub-alg-none',
+                            tid: TEST_TENANT_ID,
+                            nonce,
+                            email: 'alice@tridentspatial.com',
+                            iss: `https://login.microsoftonline.com/${TEST_TENANT_ID}/v2.0`,
+                            aud: TEST_CLIENT_ID,
+                        },
+                        { alg: 'none', typ: 'JWT', kid: primaryKey.kid },
+                    ),
+            },
+            {
+                label: 'alg=HS256 downgrade',
+                makeToken: (nonce) =>
+                    jwt.sign(
+                        {
+                            sub: 'sub-alg-hs256',
+                            tid: TEST_TENANT_ID,
+                            nonce,
+                            email: 'alice@tridentspatial.com',
+                        },
+                        'hmac-secret-attempt',
+                        {
+                            algorithm: 'HS256',
+                            keyid: primaryKey.kid,
+                            issuer: `https://login.microsoftonline.com/${TEST_TENANT_ID}/v2.0`,
+                            audience: TEST_CLIENT_ID,
+                            expiresIn: '5m',
+                        },
+                    ),
+            },
+            {
+                label: 'unknown kid not in JWKS',
+                makeToken: (nonce) =>
+                    jwt.sign(
+                        {
+                            sub: 'sub-bad-kid',
+                            tid: TEST_TENANT_ID,
+                            nonce,
+                            email: 'alice@tridentspatial.com',
+                        },
+                        primaryKey.privateKeyPem,
+                        {
+                            algorithm: 'RS256',
+                            keyid: 'unknown-kid-999',
+                            issuer: `https://login.microsoftonline.com/${TEST_TENANT_ID}/v2.0`,
+                            audience: TEST_CLIENT_ID,
+                            expiresIn: '5m',
+                        },
+                    ),
+            },
+            {
+                label: 'wrong issuer',
+                makeToken: (nonce) =>
+                    jwt.sign(
+                        {
+                            sub: 'sub-bad-iss',
+                            tid: TEST_TENANT_ID,
+                            nonce,
+                            email: 'alice@tridentspatial.com',
+                        },
+                        primaryKey.privateKeyPem,
+                        {
+                            algorithm: 'RS256',
+                            keyid: primaryKey.kid,
+                            issuer: 'https://evil.example.com/v2.0',
+                            audience: TEST_CLIENT_ID,
+                            expiresIn: '5m',
+                        },
+                    ),
+            },
+            {
+                label: 'wrong audience',
+                makeToken: (nonce) =>
+                    jwt.sign(
+                        {
+                            sub: 'sub-bad-aud',
+                            tid: TEST_TENANT_ID,
+                            nonce,
+                            email: 'alice@tridentspatial.com',
+                        },
+                        primaryKey.privateKeyPem,
+                        {
+                            algorithm: 'RS256',
+                            keyid: primaryKey.kid,
+                            issuer: `https://login.microsoftonline.com/${TEST_TENANT_ID}/v2.0`,
+                            audience: 'wrong-client-id',
+                            expiresIn: '5m',
+                        },
+                    ),
+            },
+        ]
+
+        for (const testCase of tokenBuilders) {
+            const { state, nonce, bindingCookie } = await startAuthorize()
+            mockEntraEndpoints({ idToken: testCase.makeToken(nonce) })
 
             const res = await app!.inject({
                 method: 'GET',
