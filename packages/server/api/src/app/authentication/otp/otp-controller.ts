@@ -5,11 +5,13 @@ import { securityAccess } from '../../core/security/authorization/fastify-securi
 import { authnRateLimit } from '../../core/security/rate-limit'
 import { networkUtils } from '../../helper/network-utils'
 import { platformUtils } from '../../platform/platform.utils'
+import { assertPasswordAuthEnabled } from '../entra-oidc/entra-oidc.config'
 import { turnstile } from '../lib/turnstile'
 import { otpService } from './otp-service'
 
 export const otpController: FastifyPluginAsyncZod = async (app) => {
     app.post('/', CreateOtpRequest, async (req, res) => {
+        assertPasswordAuthEnabled()
         await turnstile.assertSolved({ token: req.body.captchaToken, remoteIp: networkUtils.clientIp(req), log: req.log })
         const platformId = await platformUtils.getPlatformIdForRequest(req)
         await otpService(req.log).createAndSend({

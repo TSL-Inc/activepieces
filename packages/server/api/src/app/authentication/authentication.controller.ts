@@ -13,6 +13,7 @@ import { platformUtils } from '../platform/platform.utils'
 import { userService } from '../user/user-service'
 import { authenticationSideEffects } from './authentication-side-effects'
 import { authenticationService } from './authentication.service'
+import { assertPasswordAuthEnabled } from './entra-oidc/entra-oidc.config'
 import { turnstile } from './lib/turnstile'
 import { passwordlessAuthService } from './passwordless-auth.service'
 
@@ -20,6 +21,7 @@ export const authenticationController: FastifyPluginAsyncZod = async (
     app,
 ) => {
     app.post('/sign-up', SignUpRequestOptions, async (request) => {
+        assertPasswordAuthEnabled()
 
         const platformId = await platformUtils.getPlatformIdForRequest(request)
         await turnstile.assertSolved({
@@ -53,6 +55,7 @@ export const authenticationController: FastifyPluginAsyncZod = async (
     })
 
     app.post('/sign-in', SignInRequestOptions, async (request) => {
+        assertPasswordAuthEnabled()
         await turnstile.assertSolved({
             token: request.body.captchaToken,
             remoteIp: clientIp(request),

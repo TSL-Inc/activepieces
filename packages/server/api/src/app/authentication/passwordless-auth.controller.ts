@@ -9,6 +9,7 @@ import { rejectedPromiseHandler } from '../helper/promise-handler'
 import { telemetry } from '../helper/telemetry.utils'
 import { platformUtils } from '../platform/platform.utils'
 import { authenticationSideEffects } from './authentication-side-effects'
+import { assertPasswordAuthEnabled } from './entra-oidc/entra-oidc.config'
 import { turnstile } from './lib/turnstile'
 import { passwordlessAuthService } from './passwordless-auth.service'
 
@@ -16,6 +17,7 @@ export const passwordlessAuthController: FastifyPluginAsyncZod = async (
     app,
 ) => {
     app.post('/otp/request', RequestEmailCodeRequestOptions, async (request, reply) => {
+        assertPasswordAuthEnabled()
         const platformId = await platformUtils.getPlatformIdForRequest(request)
         await passwordlessAuthService(request.log).requestCode({
             email: request.body.email,
@@ -27,6 +29,7 @@ export const passwordlessAuthController: FastifyPluginAsyncZod = async (
     })
 
     app.post('/otp/verify', VerifyEmailCodeRequestOptions, async (request) => {
+        assertPasswordAuthEnabled()
         await turnstile.assertSolved({ token: request.body.captchaToken, remoteIp: networkUtils.clientIp(request), log: request.log })
         const platformId = await platformUtils.getPlatformIdForRequest(request)
         const { response, signedUp } = await passwordlessAuthService(request.log).verifyCode({

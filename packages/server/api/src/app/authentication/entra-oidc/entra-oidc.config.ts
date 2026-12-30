@@ -81,3 +81,13 @@ export function isEntraDomainAllowed(email: string, allowedDomains: readonly str
     }
     return allowedDomains.some((allowed) => allowed.trim().toLowerCase() === domain)
 }
+
+export function assertPasswordAuthEnabled(): void {
+    if (system.getBoolean(AppSystemProp.PASSWORD_AUTH_DISABLED) === true) {
+        throw new ActivepiecesError({
+            code: ErrorCode.PASSWORD_AUTH_DISABLED,
+            params: {},
+        })
+    }
+}
+
