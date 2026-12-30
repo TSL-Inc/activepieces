@@ -347,6 +347,12 @@ const systemPropValidators: Record<SystemProp, EnvValidator> = {
 
     [AppSystemProp.ENABLE_FLOW_ON_PUBLISH]: booleanValidator,
     [AppSystemProp.ENFORCE_CONNECTION_PIECE_BINDING]: booleanValidator,
+    [AppSystemProp.ENTRA_ENABLED]: booleanValidator,
+    [AppSystemProp.ENTRA_TENANT_ID]: stringValidator,
+    [AppSystemProp.ENTRA_CLIENT_ID]: stringValidator,
+    [AppSystemProp.ENTRA_CLIENT_SECRET]: stringValidator,
+    [AppSystemProp.ENTRA_ALLOWED_DOMAINS]: envValidators.listOf(envValidators.nonEmpty),
+    [AppSystemProp.PASSWORD_AUTH_DISABLED]: booleanValidator,
 
     // Webhook payload limits
     [AppSystemProp.MAX_WEBHOOK_PAYLOAD_SIZE_MB]: envValidators.integer({ min: 1 }),
@@ -507,7 +513,7 @@ const S3_PROPS: SystemProp[] = [
     AppSystemProp.S3_USE_IRSA,
 ]
 
-const SECRET_PROPS: SystemProp[] = [AppSystemProp.API_KEY, AppSystemProp.APP_WEBHOOK_SECRETS, AppSystemProp.ENCRYPTION_KEY, AppSystemProp.JWT_SECRET, AppSystemProp.POSTGRES_PASSWORD, AppSystemProp.POSTGRES_URL, AppSystemProp.POSTGRES_MIGRATION_URL, AppSystemProp.POSTGRES_SSL_CA, AppSystemProp.REDIS_PASSWORD, AppSystemProp.REDIS_URL, AppSystemProp.SENTRY_DSN, AppSystemProp.LOKI_URL, AppSystemProp.PAGE_ONCALL_WEBHOOK]
+const SECRET_PROPS: SystemProp[] = [AppSystemProp.API_KEY, AppSystemProp.APP_WEBHOOK_SECRETS, AppSystemProp.ENCRYPTION_KEY, AppSystemProp.ENTRA_CLIENT_SECRET, AppSystemProp.JWT_SECRET, AppSystemProp.POSTGRES_PASSWORD, AppSystemProp.POSTGRES_URL, AppSystemProp.POSTGRES_MIGRATION_URL, AppSystemProp.POSTGRES_SSL_CA, AppSystemProp.REDIS_PASSWORD, AppSystemProp.REDIS_URL, AppSystemProp.SENTRY_DSN, AppSystemProp.LOKI_URL, AppSystemProp.PAGE_ONCALL_WEBHOOK]
 
 type ConditionalPropsParams = {
     props: SystemProp[]

@@ -66,6 +66,7 @@ export type ApErrorParams =
     | UserNotFoundOnPlatformErrorParams
     | DomainIsNotAllowedErrorParams
     | EmailAuthIsDisabledParams
+    | PasswordAuthDisabledParams
     | SignInMethodNotAllowedParams
     | ExistingAlertChannelErrorParams
     | EmailAlreadyHasActivationKey
@@ -168,6 +169,8 @@ export type NoChatResponseParams = BaseErrorParams<ErrorCode.NO_CHAT_RESPONSE, R
 export type ChatContextLimitExceededParams = BaseErrorParams<ErrorCode.CHAT_CONTEXT_LIMIT_EXCEEDED, Record<string, never>>
 
 export type EmailAuthIsDisabledParams = BaseErrorParams<ErrorCode.EMAIL_AUTH_DISABLED, Record<string, never>>
+
+export type PasswordAuthDisabledParams = BaseErrorParams<ErrorCode.PASSWORD_AUTH_DISABLED, Record<string, never>>
 
 export type SignInMethodNotAllowedParams = BaseErrorParams<ErrorCode.SIGN_IN_METHOD_NOT_ALLOWED, {
     platformName: string
@@ -660,6 +663,7 @@ export enum ErrorCode {
     SANDBOX_CAPACITY_EXCEEDED = 'SANDBOX_CAPACITY_EXCEEDED',
     TRIGGER_EXECUTION_FAILED = 'TRIGGER_EXECUTION_FAILED',
     EMAIL_AUTH_DISABLED = 'EMAIL_AUTH_DISABLED',
+    PASSWORD_AUTH_DISABLED = 'PASSWORD_AUTH_DISABLED',
     SIGN_IN_METHOD_NOT_ALLOWED = 'SIGN_IN_METHOD_NOT_ALLOWED',
     EXISTING_USER = 'EXISTING_USER',
     EXISTING_ALERT_CHANNEL = 'EXISTING_ALERT_CHANNEL',

@@ -323,6 +323,18 @@ export const flagService = (log: FastifyBaseLogger) => ({
                 created,
                 updated,
             },
+            {
+                id: ApFlagId.ENTRA_SSO_ENABLED,
+                value: system.getBoolean(AppSystemProp.ENTRA_ENABLED) === true,
+                created,
+                updated,
+            },
+            {
+                id: ApFlagId.PASSWORD_AUTH_DISABLED,
+                value: system.getBoolean(AppSystemProp.PASSWORD_AUTH_DISABLED) === true,
+                created,
+                updated,
+            },
         )
 
         if (system.isApp()) {
